@@ -1,3 +1,5 @@
+import Assistance from "./assistance";
+import type { Review } from "@/lib/review";
 import { shift } from "@/lib/clock";
 import {
   PhoneIncoming,
@@ -7,9 +9,15 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { outcomes, type Outcome } from "@/lib/demo";
-export type Draft = { notes: string; outcome: Outcome | ""; follow: string };
+export type Draft = {
+  review?: Review;
+  notes: string;
+  outcome: Outcome | "";
+  follow: string;
+};
 export const empty: Draft = { notes: "", outcome: "", follow: "" };
 export default function CallForm({
+  lock,
   draft,
   update,
   now,
@@ -18,6 +26,7 @@ export default function CallForm({
   error,
   save,
 }: {
+  lock: () => void;
   draft: Draft;
   update: (d: Draft) => void;
   now: string;
@@ -57,6 +66,7 @@ export default function CallForm({
                   update({
                     ...draft,
                     outcome: o,
+                    review: o === draft.outcome ? draft.review : undefined,
                     follow: o === "Not interested" ? "" : draft.follow,
                   });
                   requestAnimationFrame(() =>
@@ -112,10 +122,21 @@ export default function CallForm({
           rows={3}
           maxLength={5000}
           value={draft.notes}
-          onChange={(e) => update({ ...draft, notes: e.target.value })}
+          onChange={(e) =>
+            update({ ...draft, notes: e.target.value, review: undefined })
+          }
           placeholder="Add key details and agreed next steps…"
         />
       </label>
+      {(draft.outcome === "Answered" || draft.outcome === "Call back") && (
+        <Assistance
+          key={draft.outcome + draft.notes}
+          draft={draft}
+          update={update}
+          now={now}
+          lock={lock}
+        />
+      )}
       <div className="actions">
         <div>
           <span className="preview">

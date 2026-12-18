@@ -102,3 +102,21 @@ it("retains callback, notes and do-not-contact state after reopening the databas
   });
   expect(records).toHaveLength(36);
 }, 60000);
+
+it("keeps edited suggestions separate from notes and detects conflicting retries", async () => {
+  const review = {
+    source: "preview",
+    summary: "Comparing offers",
+    action: "Discuss rates",
+    interest: "Warm",
+  };
+  const data = { ...callback, leadId: 3, version: 1, review };
+  await recordCall(db, data, now);
+  await recordCall(db, data, now);
+  const lead = (await listLeads(db))[3];
+  expect(lead.interest).toBe("Warm");
+  expect(lead.history[0]).toMatchObject({ review, notes: callback.notes });
+  await expect(
+    recordCall(db, { ...data, review: { ...review, action: "Changed" } }, now),
+  ).rejects.toMatchObject({ status: 409 });
+});

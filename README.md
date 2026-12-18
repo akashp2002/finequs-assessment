@@ -1,6 +1,6 @@
 # Finequs Call Workspace
 
-Phase 5 stores 36 fictional leads and their call histories in PostgreSQL. Saved calls survive reloads and process restarts. Unsaved drafts stay in the current tab until reload. A server-verified PIN protects the dashboard and lead API. Gemini integration is pending.
+Phase 6 stores 36 fictional leads and their call histories in PostgreSQL. Saved calls survive reloads and process restarts. Unsaved drafts stay in the current tab until reload. A server-verified PIN protects the dashboard and lead API. Callers can review optional suggestions before saving.
 
 ## Who to call next
 
@@ -12,13 +12,25 @@ The workspace recalculates the queue on each save, each minute and when the tab 
 4. Rank eligible unscheduled leads by hot, warm, new, retry, then cold or unrated. A no-answer retry stays in the retry group even if a previous call suggested high interest.
 5. For equal priorities and appointments, favour the longest wait since the last attempt (creation time for untouched leads), then earlier creation, then smaller ID.
 
-Each row explains its position or when the lead becomes available. Save & next prefers the highest ranked remaining lead matching the current filter, then falls back to the whole queue. All leads retains excluded records for review. Ranking uses no AI, loan size or acquisition source.
+Each row explains its position or when the lead becomes available. Save & next prefers the highest ranked remaining lead matching the current filter, then falls back to the whole queue. All leads retains excluded records for review. Ranking uses the saved interest level. Generating suggestions alone has no effect on the queue.
 
 ### Try the clock
 
 On the first database initialization, look for Aarav Sharma among overdue callbacks. Find Tara Kapoor in All leads. Her callback is scheduled two clock minutes ahead. Leave the page open and she will join the queue when due. The next minute she moves into overdue callbacks.
 
 The demo relies on the device clock after initial server rendering and does not enforce business hours, daily attempt limits or background notifications. The API checks contact eligibility and follow-up times again using the server clock.
+
+## Review a call
+
+Choose **Call back** and enter these fictional notes.
+
+> Ready to apply. Call back tomorrow at 11 AM.
+
+Select **Suggest from notes**. Edit the summary, interest and next action, then choose **Include in call**. **Use this time** fills the editable follow-up separately. Save and open the lead under All leads to compare the original notes and review in Call history. Changing notes or outcome clears the review. Check the follow-up separately.
+
+Set GEMINI_API_KEY in .env.local and restart the server for Gemini 3.1 Flash-Lite. Only the outcome and the notes you enter go to Gemini on request. Use fictional data only. Without a key the server labels its English rule-based preview and sends nothing externally. Live verification is pending because no local key was configured. A failed live request never switches to preview. Retry or save manually.
+
+Suggestions are limited to Answered and Call back. The server requires excerpts from the notes for summary, next step and interest evidence. Matching text cannot guarantee a correct interpretation. Only explicit today/tomorrow callback times with AM or PM are resolved automatically in IST. Review all fields before saving.
 
 ## Local development
 
@@ -74,4 +86,4 @@ Run `npm run format` to apply Prettier. Use `npm start` after a production build
 
 ## AI assistance
 
-OpenAI Codex helped plan the implementation and build the Next.js project, dashboard, synthetic data, priority engine, PostgreSQL backend, authentication, tests, styling, tooling and documentation.
+OpenAI Codex helped plan the implementation and build the Next.js project, dashboard, synthetic data, priority engine, PostgreSQL backend, authentication, Gemini integration, tests, styling, tooling and documentation.

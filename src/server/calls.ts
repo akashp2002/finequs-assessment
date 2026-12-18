@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import { reviewSchema } from "../lib/review";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { outcomes, type Lead, type Entry } from "../lib/demo";
@@ -15,6 +17,7 @@ const minute = z
     );
   });
 const input = z.strictObject({
+  review: reviewSchema.optional(),
   leadId: z.int().min(0).max(2147483647),
   version: z.int().min(0),
   outcome: z.enum(outcomes),
@@ -43,6 +46,7 @@ export async function listLeads(db: Database): Promise<Lead[]> {
     const log = row.call_logs;
     if (log)
       record.history.push({
+        ...(log.review ? { review: log.review } : {}),
         at: log.at,
         follow: log.follow,
         notes: log.notes,
@@ -59,7 +63,14 @@ export async function recordCall(db: Database, body: unknown, now: string) {
     throw new CallError(
       "Check the call details and keep notes under 5,001 characters.",
     );
-  const { leadId, version, outcome, notes, follow } = parsed.data;
+  const { leadId, version, outcome, notes, follow, review } = parsed.data;
+  if (
+    review &&
+    (!notes.trim() || outcome === "No answer" || outcome === "Not interested")
+  )
+    throw new CallError(
+      "Review requires conversation notes and a connected call.",
+    );
   if (outcome === "Call back" && !follow)
     throw new CallError("Choose a callback time.");
   if (outcome === "Not interested" && follow)
@@ -82,7 +93,8 @@ export async function recordCall(db: Database, body: unknown, now: string) {
       previous &&
       previous.outcome === outcome &&
       previous.notes === notes &&
-      previous.follow === follow
+      previous.follow === follow &&
+      isDeepStrictEqual(previous.review, review ?? null)
     )
       return;
     if (version !== history.length)
@@ -94,14 +106,16 @@ export async function recordCall(db: Database, body: unknown, now: string) {
     if (decision.tier === "held") throw new CallError(decision.reason, 409);
     if (follow && follow <= now)
       throw new CallError("Choose a future follow-up in IST.");
-    const entry: Entry = { at: now, outcome, notes, follow };
+    const entry: Entry = { review, at: now, outcome, notes, follow };
     await tx.insert(logs).values({ ...entry, leadId, revision: version + 1 });
     await tx
       .update(leads)
       .set({
         status: outcome,
         follow,
-        interest: lead.interest === "New" ? "Unrated" : lead.interest,
+        interest:
+          review?.interest ||
+          (lead.interest === "New" ? "Unrated" : lead.interest),
       })
       .where(eq(leads.id, leadId));
   });

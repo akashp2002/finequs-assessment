@@ -1,3 +1,4 @@
+import type { Review } from "./review";
 import { shift } from "./clock";
 export const outcomes = [
   "Answered",
@@ -7,6 +8,7 @@ export const outcomes = [
 ] as const;
 export type Outcome = (typeof outcomes)[number];
 export type Entry = {
+  review?: Review | null;
   outcome: Outcome;
   notes: string;
   at: string;

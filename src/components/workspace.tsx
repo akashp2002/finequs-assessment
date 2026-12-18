@@ -464,6 +464,22 @@ export default function Workspace({
                             <strong>{h.outcome}</strong> ·{" "}
                             {displayTime(h.at, day)}
                             <p>{h.notes}</p>
+                            {h.review && (
+                              <div className="reviewHistory">
+                                <strong>
+                                  Reviewed ·{" "}
+                                  {h.review.source === "preview"
+                                    ? "Local preview"
+                                    : "Gemini"}
+                                  {h.review.interest &&
+                                    " · " + h.review.interest}
+                                </strong>
+                                {h.review.summary && <p>{h.review.summary}</p>}
+                                {h.review.action && (
+                                  <p>Next step · {h.review.action}</p>
+                                )}
+                              </div>
+                            )}
                             {h.follow && (
                               <small>
                                 Callback · {displayTime(h.follow, day)}
@@ -483,6 +499,7 @@ export default function Workspace({
                   </p>
                 ) : (
                   <CallForm
+                    lock={lock}
                     key={lead.id}
                     draft={draftFor(lead)}
                     nextName={next?.name}

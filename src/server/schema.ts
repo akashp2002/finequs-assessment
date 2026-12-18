@@ -1,4 +1,11 @@
-import { pgSchema, integer, text, primaryKey } from "drizzle-orm/pg-core";
+import type { Review } from "../lib/review";
+import {
+  pgSchema,
+  jsonb,
+  integer,
+  text,
+  primaryKey,
+} from "drizzle-orm/pg-core";
 import type { Outcome } from "../lib/demo";
 
 const schema = pgSchema("finequs");
@@ -19,6 +26,7 @@ export const logs = schema.table(
     leadId: integer("lead_id")
       .notNull()
       .references(() => leads.id),
+    review: jsonb().$type<Review>(),
     revision: integer().notNull(),
     outcome: text().$type<Outcome>().notNull(),
     notes: text().notNull(),

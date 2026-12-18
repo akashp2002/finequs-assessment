@@ -26,6 +26,9 @@ export async function initialize(db: Database, now: string) {
     await tx.execute(
       sql`create table if not exists finequs.pin_failures (attempted bigint not null)`,
     );
+    await tx.execute(
+      sql`alter table finequs.call_logs add column if not exists review jsonb`,
+    );
     if ((await tx.select({ id: leads.id }).from(leads).limit(1)).length) return;
     const records = seed(now);
     await tx.insert(leads).values(
