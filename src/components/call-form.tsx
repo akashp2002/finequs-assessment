@@ -56,10 +56,10 @@ export default function CallForm({
       <label>
         Conversation notes
         <textarea
-          rows={4}
+          rows={3}
           value={draft.notes}
           onChange={(e) => update({ ...draft, notes: e.target.value })}
-          placeholder="What did you discuss? Add key details and next steps..."
+          placeholder="Add key details and agreed next steps…"
         />
       </label>
       {draft.outcome && draft.outcome !== "Not interested" && (
@@ -76,7 +76,7 @@ export default function CallForm({
         </label>
       )}
       <div className="actions">
-        <small>Demo changes reset on refresh</small>
+        <small>Demo data resets on refresh</small>
         <button disabled={!draft.outcome}>
           Save & next <ArrowRight size={17} />
         </button>

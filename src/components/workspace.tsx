@@ -8,7 +8,7 @@ import {
   CalendarDays,
   Search,
   SlidersHorizontal,
-  ChevronRight,
+  ListFilter,
   Phone,
   History,
   NotebookPen,
@@ -21,9 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import CallForm, { empty, type Draft } from "./call-form";
 function Avatar({ lead }: { lead: Lead }) {
   return (
-    <span className={"avatar tone" + (lead.id % 5)}>
-      {lead.name.split(" ").map((n) => n[0])}
-    </span>
+    <span className="avatar">{lead.name.split(" ").map((n) => n[0])}</span>
   );
 }
 function Tag({ lead }: { lead: Lead }) {
@@ -138,10 +136,10 @@ export default function Workspace({ day }: { day: string }) {
             <i />
             Finequs
           </strong>
-          <span className="nav">
+          <h1 className="nav">
             <PhoneCall size={17} />
             Call workspace
-          </span>
+          </h1>
           <span className="date">
             <CalendarDays size={16} />
             {new Date(day).toLocaleDateString("en-GB", {
@@ -152,36 +150,33 @@ export default function Workspace({ day }: { day: string }) {
               timeZone: "UTC",
             })}
           </span>
+          <span className="clock">
+            11:30 AM IST <em>Demo</em>
+          </span>
           <span className="user">AK</span>
         </div>
       </header>
       <main className="wrap">
-        <div className="title">
-          <h1>Call workspace</h1>
-          <span>Demo · 11:30 AM IST</span>
-        </div>
-        <div className="stats">
-          {[Users, Clock3, Flame, PhoneCall].map((Icon, i) => (
+        <nav className="stats" aria-label="Lead views">
+          {[ListFilter, Clock3, Flame, PhoneCall, Users].map((Icon, i) => (
             <button
               key={i}
               aria-pressed={view === i}
-              onClick={() => changeView(i === view ? 0 : i)}
+              onClick={() => changeView(i)}
             >
-              <span className={"statIcon s" + i}>
-                <Icon size={22} />
+              <Icon size={16} />
+              <span>{labels[i]}</span>
+              <span className="compact-label">
+                {["Queue", "Overdue", "Hot", "Logged", "All leads"][i]}
               </span>
-              <span>
-                {labels[i]}
-                <b>
-                  {i === 3
-                    ? leads.reduce((n, l) => n + today(l), 0)
-                    : sets[i].length}
-                </b>
-              </span>
-              <ChevronRight size={16} />
+              <b>
+                {i === 3
+                  ? leads.reduce((n, l) => n + today(l), 0)
+                  : sets[i].length}
+              </b>
             </button>
           ))}
-        </div>
+        </nav>
         {message && (
           <p role="status" className="notice">
             <Check size={16} />
@@ -194,12 +189,6 @@ export default function Workspace({ day }: { day: string }) {
               <div className="flex items-center gap-2">
                 <h2>{view === 0 ? "Call queue" : labels[view]}</h2>
                 <Badge>{shown.length}</Badge>
-                <button
-                  className="link ml-auto"
-                  onClick={() => changeView(view === 4 ? 0 : 4)}
-                >
-                  {view === 4 ? "Back to queue" : "All leads"}
-                </button>
               </div>
               <div className="flex gap-2 mt-4">
                 <label className="search">
@@ -238,26 +227,30 @@ export default function Workspace({ day }: { day: string }) {
                 </label>
               </div>
             </div>
-            <div className="rows">
-              {shown.map((l) => (
+            <div className="rows" key={JSON.stringify([view, status, query])}>
+              {shown.map((l, index) => (
                 <button
                   key={l.id}
                   aria-pressed={lead === l}
                   onClick={() => open(l.id)}
                 >
-                  <Avatar lead={l} />
+                  <span className="rank">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
                   <span className="grow">
-                    <strong>{l.name}</strong>
-                    <small>
-                      {l.amount} · {l.source}
-                    </small>
+                    <span className="rowName">
+                      <strong>{l.name}</strong>
+                      <Tag lead={l} />
+                    </span>
                     <small className={overdue(l) ? "late" : ""}>
-                      <Clock3 size={13} />
+                      {l.follow && <Clock3 size={13} />}
                       {reason(l)}
                     </small>
                   </span>
-                  <Tag lead={l} />
-                  <ChevronRight size={16} />
+                  <span className="amount">
+                    {l.amount}
+                    <small>{l.source}</small>
+                  </span>
                 </button>
               ))}
               {!shown.length && (
@@ -279,13 +272,21 @@ export default function Workspace({ day }: { day: string }) {
                 <div className="profile">
                   <Avatar lead={lead} />
                   <div>
-                    <h2>{lead.name}</h2>
+                    <div className="rowName">
+                      <h2>{lead.name}</h2>
+                      <Tag lead={lead} />
+                    </div>
                     <small>
                       <Phone size={14} />
                       {lead.phone}
                     </small>
                   </div>
-                  <Tag lead={lead} />
+                  {overdue(lead) && (
+                    <span className="deadline">
+                      <Clock3 size={15} />
+                      {reason(lead)}
+                    </span>
+                  )}
                 </div>
                 <dl>
                   {[
@@ -308,7 +309,10 @@ export default function Workspace({ day }: { day: string }) {
                 </dl>
                 {lead.history[0]?.notes && (
                   <p className="last">
-                    <strong>Last note</strong> {lead.history[0].notes}
+                    <strong>
+                      Last note · {displayTime(lead.history[0].at, day)}
+                    </strong>{" "}
+                    {lead.history[0].notes}
                   </p>
                 )}
                 <div className="tabs">
