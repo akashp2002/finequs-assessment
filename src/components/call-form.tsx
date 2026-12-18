@@ -1,3 +1,4 @@
+import { shift } from "@/lib/clock";
 import {
   PhoneIncoming,
   PhoneMissed,
@@ -21,10 +22,7 @@ export default function CallForm({
   nextName?: string;
   save: (d: Draft) => void;
 }) {
-  const later = (minutes: number) =>
-    new Date(Date.parse(now + "Z") + minutes * 60000)
-      .toISOString()
-      .slice(0, 16);
+  const later = (minutes: number) => shift(now, minutes);
   const presets = [
     ["In 30 min", later(30)],
     ["In 1 hour", later(60)],

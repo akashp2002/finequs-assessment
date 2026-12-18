@@ -1,3 +1,4 @@
+import { shift } from "./clock";
 export const outcomes = [
   "Answered",
   "No answer",
@@ -13,6 +14,7 @@ export type Entry = {
 };
 export type Lead = {
   id: number;
+  createdAt: string;
   name: string;
   phone: string;
   amount: string;
@@ -46,15 +48,14 @@ const names =
   "Aarav Sharma|Priya Nair|Rohan Mehta|Sneha Iyer|Vikram Singh|Ananya Rao|Kabir Kapoor|Meera Patel|Arjun Das|Nisha Verma|Kavya Menon|Rahul Gupta|Simran Kaur|Dev Bhat|Diya Shah|Aditya Sen|Riya Bose|Aryan Jain|Neha Joshi|Manish Kumar|Anjali Roy|Varun Reddy|Ishita Paul|Karan Yadav|Pooja Sinha|Aman Khan|Sana Ali|Raj Malhotra|Nikhil Pillai|Tara Kapoor|Reena Das|Harsh Rao|Pavan Jha|Ira Kale|Mehul Shah|Alia Joseph".split(
     "|",
   );
-export function seed(day: string): Lead[] {
-  const before = (days: number) =>
-    new Date(Date.parse(day) - days * 86400000).toISOString().slice(0, 10);
+export function seed(now: string): Lead[] {
+  const before = (days: number) => shift(now, -days * 1440).slice(0, 10);
   return names.map((name, id) => {
     const follow =
       id < 5
-        ? day + "T" + ["09:30", "10:00", "10:45", "11:15", "11:30"][id]
+        ? shift(now, [-120, -90, -45, -15, 0][id])
         : id >= 29 && id < 32
-          ? day + "T" + (id - 15) + ":00"
+          ? shift(now, [2, 60, 150][id - 29])
           : "";
     const status =
       id >= 34
@@ -72,13 +73,13 @@ export function seed(day: string): Lead[] {
       ? "Cold"
       : status === "New"
         ? "New"
-        : id === 1 || id === 3 || id >= 10
+        : id === 1 || id === 3 || id === 7 || id >= 10
           ? "Warm"
           : "Hot";
     const notes =
       [
-        "Interested in a personal loan for home renovation. Requested a callback at 9:30 AM to discuss documents.",
-        "Asked about monthly payments and requested a call at 10 AM.",
+        "Interested in a personal loan for home renovation. Requested a callback at the agreed time to discuss documents.",
+        "Asked about monthly payments and requested a call at the agreed time.",
         "Wants to discuss the application with family before deciding.",
         "Requested a call after the morning meeting.",
       ][id] ??
@@ -97,7 +98,7 @@ export function seed(day: string): Lead[] {
               outcome:
                 status === "Opted out" ? "Not interested" : (status as Outcome),
               notes,
-              at: before(id >= 8 && id <= 13 ? 0 : 1) + "T09:0" + (id % 10),
+              at: shift(now, id >= 8 && id <= 13 ? -id * 5 : -1600 - id * 8),
               follow,
             },
           ];
@@ -118,6 +119,7 @@ export function seed(day: string): Lead[] {
       );
     return {
       id,
+      createdAt: shift(now, status === "New" ? -15 * id : -7200 - id * 13),
       name,
       phone: "+91 •••••• " + (4821 + id * 137),
       amount:

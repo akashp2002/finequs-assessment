@@ -17,6 +17,8 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { blocked, displayTime, seed, outcomes, type Lead } from "@/lib/demo";
+import { istMinute } from "@/lib/clock";
+import { rankLeads } from "@/lib/priority";
 import { Badge } from "@/components/ui/badge";
 import CallForm, { empty, type Draft } from "./call-form";
 function Avatar({ lead }: { lead: Lead }) {
@@ -32,9 +34,9 @@ function Tag({ lead }: { lead: Lead }) {
     </Badge>
   );
 }
-export default function Workspace({ day }: { day: string }) {
-  const [leads, setLeads] = useState(() => seed(day));
-  const [id, select] = useState(0);
+export default function Workspace({ initialNow }: { initialNow: string }) {
+  const [leads, setLeads] = useState(() => seed(initialNow));
+  const [id, select] = useState(-1);
   const [query, search] = useState("");
   const [view, filter] = useState(0);
   const [status, setStatus] = useState("");
@@ -42,13 +44,26 @@ export default function Workspace({ day }: { day: string }) {
   const [mobile, setMobile] = useState(false);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [message, notify] = useState("");
-  const now = day + "T11:30";
+  const [now, setNow] = useState(initialNow);
+  const day = now.slice(0, 10);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function sync() {
+      clearTimeout(timer);
+      const instant = new Date();
+      setNow(istMinute(instant));
+      timer = setTimeout(sync, 60000 - (instant.getTime() % 60000));
+    }
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
   const today = (l: Lead) =>
     l.history.filter((h) => h.at.startsWith(day)).length;
-  const eligible = (l: Lead) =>
-    !blocked(l) && (l.follow ? l.follow <= now : !today(l));
-  const overdue = (l: Lead) => eligible(l) && !!l.follow && l.follow < now;
-  const queue = leads.filter(eligible);
+  const { queue, overdue, eligible, reason } = rankLeads(leads, now);
   const sets = [
     queue,
     queue.filter(overdue),
@@ -73,7 +88,7 @@ export default function Workspace({ day }: { day: string }) {
 
   const lead = shown.find((l) => l.id === id) ?? shown[0];
   const next =
-    shown.find((l) => l !== lead && eligible(l)) ??
+    queue.find((l) => l !== lead && shown.includes(l)) ??
     queue.find((l) => l !== lead);
   const selectedRow = useRef<HTMLButtonElement>(null);
   const detail = useRef<HTMLElement>(null);
@@ -133,7 +148,13 @@ export default function Workspace({ day }: { day: string }) {
     notify("");
   }
   function save(d: Draft) {
-    if (!lead || blocked(lead) || !d.outcome) return;
+    if (!lead || !eligible(lead) || !d.outcome) return;
+    const actual = istMinute(new Date());
+    if (actual !== now) {
+      setNow(actual);
+      notify("The minute changed. Check the follow-up and save again.");
+      return;
+    }
     const entry = { ...d, outcome: d.outcome, at: now };
     const updated = {
       ...lead,
@@ -151,28 +172,6 @@ export default function Workspace({ day }: { day: string }) {
     if (next) focusLead();
     else window.scrollTo(0, 0);
     notify("Call logged for " + lead.name);
-  }
-  function reason(l: Lead) {
-    if (blocked(l)) return "Do not contact";
-    if (overdue(l)) {
-      const mins = (Date.parse(now + "Z") - Date.parse(l.follow + "Z")) / 60000;
-      return (
-        "Overdue by " +
-        (mins >= 60 ? Math.floor(mins / 60) + "h " : "") +
-        (mins % 60 ? (mins % 60) + "m" : "")
-      );
-    }
-    if (l.follow)
-      return l.follow === now ? "Callback due now" : displayTime(l.follow, day);
-    return today(l)
-      ? "Contacted today"
-      : l.status === "New"
-        ? "First contact"
-        : l.status === "No answer"
-          ? "Retry · No answer"
-          : l.interest === "Hot"
-            ? "High interest"
-            : "Follow up";
   }
   return (
     <>
@@ -197,7 +196,7 @@ export default function Workspace({ day }: { day: string }) {
             })}
           </span>
           <span className="clock" title="Demo data resets on refresh">
-            11:30 AM IST <em>Demo</em>
+            {displayTime(now, day).split(", ")[1]} IST <em>Demo</em>
           </span>
           <span className="user">AK</span>
         </div>
@@ -416,12 +415,19 @@ export default function Workspace({ day }: { day: string }) {
                 )}
                 {blocked(lead) ? (
                   <p className="late py-6">Do not contact · {lead.status}</p>
+                ) : !eligible(lead) ? (
+                  <p className="py-6">
+                    {reason(lead)} · Outside the current queue
+                  </p>
                 ) : (
                   <CallForm
                     key={lead.id}
                     draft={draftFor(lead)}
                     nextName={next?.name}
-                    update={(d) => setDrafts({ ...drafts, [lead.id]: d })}
+                    update={(d) => {
+                      select(lead.id);
+                      setDrafts({ ...drafts, [lead.id]: d });
+                    }}
                     now={now}
                     save={save}
                   />
