@@ -20,6 +20,12 @@ export async function initialize(db: Database, now: string) {
  notes text not null, follow text not null, at text not null,
  primary key (lead_id,revision)
  )`);
+    await tx.execute(sql`create table if not exists finequs.sessions (
+ digest text primary key, expires bigint not null
+ )`);
+    await tx.execute(
+      sql`create table if not exists finequs.pin_failures (attempted bigint not null)`,
+    );
     if ((await tx.select({ id: leads.id }).from(leads).limit(1)).length) return;
     const records = seed(now);
     await tx.insert(leads).values(

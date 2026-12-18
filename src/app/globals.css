@@ -986,3 +986,29 @@ textarea {
     padding-right: 185px;
   }
 }
+
+.signout {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  padding: 9px;
+  border: 1px solid #ffffff42;
+  border-radius: 7px;
+}
+.signout:hover {
+  background: #ffffff14;
+}
+@media (max-width: 660px) {
+  .signout span {
+    display: none;
+  }
+  .bar {
+    gap: 9px;
+  }
+}
+@media (max-width: 375px) {
+  .clock em {
+    display: none;
+  }
+}

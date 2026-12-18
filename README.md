@@ -1,6 +1,6 @@
 # Finequs Call Workspace
 
-Phase 4 stores 36 fictional leads and their call histories in PostgreSQL. Saved calls survive reloads and process restarts. Unsaved drafts stay in the current tab until reload. PIN authentication and Gemini integration are pending. Keep this version local.
+Phase 5 stores 36 fictional leads and their call histories in PostgreSQL. Saved calls survive reloads and process restarts. Unsaved drafts stay in the current tab until reload. A server-verified PIN protects the dashboard and lead API. Gemini integration is pending.
 
 ## Who to call next
 
@@ -26,10 +26,17 @@ Use Node.js 22.14 or newer in the Node 22 series and npm. From the project root,
 
 ```sh
 npm ci
+node -e "const c=require('node:crypto');require('node:fs').writeFileSync('.env.local','APP_PIN='+c.randomInt(100000,1000000)+'\nSESSION_SECRET='+c.randomBytes(32).toString('hex')+'\n',{flag:'wx'})"
 npm run dev -- --hostname 127.0.0.1
 ```
 
-Open [localhost:3000](http://localhost:3000). The preview needs no credentials. Future server integrations will use the names in `.env.example`. Store local values in `.env.local` and keep that file out of Git. Use fictional lead data only.
+Open [the local workspace](http://127.0.0.1:3000). Read APP_PIN from .env.local privately. The setup command creates this file once and refuses to overwrite it. If it already exists, ensure APP_PIN is six digits and SESSION_SECRET is a random secret of at least 32 characters. Keep these values server-side and out of Git. Use fictional leads only.
+
+## Access control
+
+The server checks the session before rendering the workspace and on every lead read and write. POST /api/session verifies the PIN, rotates a random session token and sets an HttpOnly, SameSite=Strict cookie for eight hours. Secure is enabled outside local HTTP. Use HTTPS for hosting. The database stores only keyed token digests and expiry times. Changing either secret invalidates existing sessions after server restart. DELETE /api/session revokes the current token. Writes require a matching Origin.
+
+Five incorrect six-digit PIN attempts within five minutes temporarily block all logins until the oldest failure leaves the window. This shared limit matches the single-caller model but can inconvenience another reviewer. A successful login clears the failure history. Sessions expire after eight hours regardless of activity. Unlocking the same tab preserves drafts in memory. Explicit sign-out clears the workspace across open tabs. Share the PIN privately with reviewers. Never share SESSION_SECRET.
 
 ## Database and API
 
@@ -67,4 +74,4 @@ Run `npm run format` to apply Prettier. Use `npm start` after a production build
 
 ## AI assistance
 
-OpenAI Codex helped plan the implementation and build the Next.js project, dashboard, synthetic data, priority engine, PostgreSQL backend, tests, styling, tooling and documentation.
+OpenAI Codex helped plan the implementation and build the Next.js project, dashboard, synthetic data, priority engine, PostgreSQL backend, authentication, tests, styling, tooling and documentation.

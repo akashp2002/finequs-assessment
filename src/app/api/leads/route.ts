@@ -1,3 +1,4 @@
+import { currentSession, validOrigin } from "@/server/session";
 import { database } from "@/server/database";
 import { CallError, listLeads, recordCall } from "@/server/calls";
 import { istMinute } from "@/lib/clock";
@@ -18,6 +19,7 @@ function failure(error: unknown) {
 }
 export async function GET() {
   try {
+    if (!(await currentSession())) throw new CallError("Sign in again.", 401);
     return Response.json(
       { leads: await listLeads(await database()) },
       { headers: { "Cache-Control": "no-store" } },
@@ -28,9 +30,8 @@ export async function GET() {
 }
 export async function POST(request: Request) {
   try {
-    const origin = request.headers.get("origin");
-    if (origin && new URL(origin).host !== request.headers.get("host"))
-      throw new CallError("Invalid origin.", 403);
+    if (!(await currentSession())) throw new CallError("Sign in again.", 401);
+    if (!validOrigin(request)) throw new CallError("Invalid origin.", 403);
     if (!request.headers.get("content-type")?.startsWith("application/json"))
       throw new CallError("Expected JSON.", 415);
     const body = await request.json().catch(() => null);

@@ -1,0 +1,103 @@
+.login {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #f1f6f3;
+}
+.login section {
+  width: min(430px, 100%);
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: white;
+  box-shadow:
+    0 16px 54px #0b3c3010,
+    0 2px 4px #0b3c3008;
+  border: 1px solid #dce6e1;
+}
+.mast {
+  position: relative;
+  overflow: hidden;
+  background: #102f2c;
+  color: white;
+  display: flex;
+  align-items: center;
+  height: 110px;
+  padding: 0 clamp(24px, 6vw, 38px);
+}
+.mast svg {
+  position: absolute;
+  right: -10px;
+  width: 60%;
+  color: #72d6a5;
+  opacity: 0.68;
+}
+.login form {
+  padding: clamp(24px, 6vw, 38px);
+  gap: 0;
+}
+.login h1 {
+  font-weight: 650;
+  letter-spacing: -1px;
+  font-size: 27px;
+}
+.login p {
+  margin: 5px 0 25px;
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 400;
+  color: var(--sub);
+}
+.login label {
+  font-size: 14px;
+}
+.pin,
+.enter,
+.signout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.pin {
+  border: 1px solid #b7c9c3;
+  border-radius: 8px;
+  padding: 3px 4px 3px 15px;
+  margin-top: 8px;
+  color: var(--sub);
+}
+.pin:focus-within {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--wash);
+}
+.pin input {
+  min-width: 0;
+  flex: 1;
+  letter-spacing: 0.4em;
+  font-size: 20px;
+  color: var(--ink);
+  outline: none;
+}
+.pin input::placeholder {
+  color: #a1b4ac;
+}
+.pin button {
+  padding: 12px;
+}
+.login .enter {
+  margin-top: 22px;
+  border-radius: 8px;
+  background: var(--green);
+  color: white;
+  min-height: 48px;
+  font-size: 15px;
+}
+.login .enter:hover {
+  background: #005542;
+}
+.login [role="alert"] {
+  font-size: 13px;
+  color: var(--red);
+  margin: 10px 0 0;
+}

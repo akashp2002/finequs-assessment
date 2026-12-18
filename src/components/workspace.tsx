@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
+  LogOut,
   Users,
   Clock3,
   Flame,
@@ -37,9 +38,11 @@ function Tag({ lead }: { lead: Lead }) {
 export default function Workspace({
   initialNow,
   initialLeads,
+  lock,
 }: {
   initialNow: string;
   initialLeads: Lead[];
+  lock: () => void;
 }) {
   const [leads, setLeads] = useState(initialLeads);
   const [saving, setSaving] = useState(false);
@@ -158,6 +161,26 @@ export default function Workspace({
     setMobile(false);
     notify("");
   }
+  async function logout() {
+    if (saving) return;
+    if (
+      leads.some(hasDraft) &&
+      !window.confirm("Sign out and discard unsaved drafts?")
+    )
+      return;
+    setSaving(true);
+    try {
+      const response = await fetch("/api/session", { method: "DELETE" });
+      if (!response.ok) throw new Error();
+      const channel = new BroadcastChannel("finequs-session");
+      channel.postMessage("logout");
+      channel.close();
+      window.location.replace("/");
+    } catch {
+      notify("Sign out failed. Please retry.");
+      setSaving(false);
+    }
+  }
   async function save(d: Draft) {
     if (!lead || !eligible(lead) || !d.outcome || pending.current) return;
     pending.current = true;
@@ -174,6 +197,10 @@ export default function Workspace({
         }),
         signal: AbortSignal.timeout(20000),
       });
+      if (response.status === 401) {
+        lock();
+        return;
+      }
       const result = await response.json();
       if (!response.ok) {
         setError(result.error || "Save failed. Please retry.");
@@ -223,7 +250,17 @@ export default function Workspace({
           <span className="clock" title="Fictional demo leads">
             {displayTime(now, day).split(", ")[1]} IST <em>Demo</em>
           </span>
-          <span className="user">AK</span>
+          <button
+            type="button"
+            className="signout"
+            aria-label="Sign out"
+            title="Sign out"
+            disabled={saving}
+            onClick={logout}
+          >
+            <LogOut size={17} />
+            <span>Sign out</span>
+          </button>
         </div>
       </header>
       <main className="wrap" inert={saving} aria-busy={saving}>
