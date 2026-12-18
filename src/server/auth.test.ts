@@ -1,3 +1,4 @@
+import { reserveSuggestion, readJson } from "./requests";
 import { it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
@@ -62,4 +63,20 @@ it("throttles simultaneous attempts and allows login after five minutes", async 
     retryAfter: 1,
   });
   expect((await signIn(db, pin, now + 300000)).status).toBe(200);
+});
+
+it("limits suggestions across callers and releases capacity after a minute", async () => {
+  for (let i = 0; i < 10; i++)
+    expect(await reserveSuggestion(db, now)).toBe(true);
+  expect(await reserveSuggestion(db, now)).toBe(false);
+  expect(await reserveSuggestion(db, now + 60000)).toBe(true);
+});
+it("bounds JSON by bytes even without a content length", async () => {
+  const req = () =>
+    new Request("https://example.org", {
+      method: "POST",
+      body: JSON.stringify("₹"),
+    });
+  expect(await readJson(req(), 4)).toBeNull();
+  expect(await readJson(req(), 5)).toBe("₹");
 });

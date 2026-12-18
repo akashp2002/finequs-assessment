@@ -21,6 +21,7 @@ import { blocked, displayTime, outcomes, type Lead } from "@/lib/demo";
 import { istMinute } from "@/lib/clock";
 import { rankLeads } from "@/lib/priority";
 import { Badge } from "@/components/ui/badge";
+import { readDrafts, storeDrafts } from "@/lib/drafts";
 import CallForm, { empty, type Draft } from "./call-form";
 function Avatar({ lead }: { lead: Lead }) {
   return (
@@ -48,14 +49,25 @@ export default function Workspace({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
-  const [id, select] = useState(-1);
+  const [restored] = useState(() => readDrafts(initialLeads));
+  const [available, setAvailable] = useState(restored.available);
+  const [drafts, setDrafts] = useState(restored.entries);
+  const recent = restored.entries[0];
+  const [id, select] = useState(recent?.id ?? -1);
   const [query, search] = useState("");
-  const [view, filter] = useState(0);
+  const [view, filter] = useState(
+    recent &&
+      !rankLeads(initialLeads, initialNow).queue.some((l) => l.id === recent.id)
+      ? 4
+      : 0,
+  );
   const [status, setStatus] = useState("");
 
-  const [mobile, setMobile] = useState(false);
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
-  const [message, notify] = useState("");
+  const [mobile, setMobile] = useState(!!recent);
+
+  const [message, notify] = useState(
+    recent ? "Restored drafts in this tab · " + restored.entries.length : "",
+  );
   const [now, setNow] = useState(initialNow);
   const day = now.slice(0, 10);
   useEffect(() => {
@@ -105,7 +117,20 @@ export default function Workspace({
   const selectedRow = useRef<HTMLButtonElement>(null);
   const detail = useRef<HTMLElement>(null);
   const priorScroll = useRef(0);
-  const draftFor = (l: Lead) => drafts[l.id] ?? empty;
+  const draftFor = (l: Lead) =>
+    drafts.find((item) => item.id === l.id)?.draft ?? empty;
+  function changeDraft(l: Lead, d: Draft) {
+    const entries = drafts.filter((item) => item.id !== l.id);
+    if (d.outcome || d.notes || d.follow)
+      entries.unshift({ id: l.id, version: l.history.length, draft: d });
+    setAvailable(storeDrafts(entries));
+    setDrafts(entries);
+  }
+  const stale =
+    lead &&
+    drafts.some(
+      (item) => item.id === lead.id && item.version !== lead.history.length,
+    );
   function hasDraft(l: Lead) {
     const d = draftFor(l);
     return !!(d.outcome || d.notes || d.follow);
@@ -172,6 +197,7 @@ export default function Workspace({
     try {
       const response = await fetch("/api/session", { method: "DELETE" });
       if (!response.ok) throw new Error();
+      storeDrafts([]);
       const channel = new BroadcastChannel("finequs-session");
       channel.postMessage("logout");
       channel.close();
@@ -182,7 +208,8 @@ export default function Workspace({
     }
   }
   async function save(d: Draft) {
-    if (!lead || !eligible(lead) || !d.outcome || pending.current) return;
+    if (stale || !lead || !eligible(lead) || !d.outcome || pending.current)
+      return;
     pending.current = true;
     setSaving(true);
     setError("");
@@ -216,7 +243,7 @@ export default function Workspace({
       pending.current = false;
       setSaving(false);
     }
-    setDrafts({ ...drafts, [lead.id]: empty });
+    changeDraft(lead, empty);
 
     if (!next || !shown.includes(next)) changeView(0);
     select(next?.id ?? -1);
@@ -491,9 +518,55 @@ export default function Workspace({
                     </details>
                   </div>
                 )}
+                {hasDraft(lead) && (
+                  <div className="draftStatus">
+                    <small role="status">
+                      {available
+                        ? "Draft saved in this tab"
+                        : "Storage unavailable. Copy notes before refreshing."}
+                    </small>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Discard this unsaved call for " + lead.name + "?",
+                          )
+                        ) {
+                          changeDraft(lead, empty);
+                          setError("");
+                          notify("Draft discarded");
+                        }
+                      }}
+                    >
+                      Discard draft
+                    </button>
+                  </div>
+                )}
+                {stale && (
+                  <div className="warning">
+                    <strong>
+                      Call history changed. Check history before discarding this
+                      draft.
+                    </strong>
+                    <p className="whitespace-pre-wrap break-all">
+                      {[
+                        draftFor(lead).outcome,
+                        draftFor(lead).follow,
+                        draftFor(lead).notes,
+                        draftFor(lead).review?.summary,
+                        draftFor(lead).review?.interest,
+                        draftFor(lead).review?.action,
+                      ]
+                        .filter(Boolean)
+                        .join("\n")}
+                    </p>
+                  </div>
+                )}
                 {blocked(lead) ? (
                   <p className="late py-6">Do not contact · {lead.status}</p>
-                ) : !eligible(lead) ? (
+                ) : stale ? null : !eligible(lead) ? (
                   <p className="py-6">
                     {reason(lead)} · Outside the current queue
                   </p>
@@ -505,7 +578,7 @@ export default function Workspace({
                     nextName={next?.name}
                     update={(d) => {
                       select(lead.id);
-                      setDrafts({ ...drafts, [lead.id]: d });
+                      changeDraft(lead, d);
                     }}
                     now={now}
                     saving={saving}

@@ -1,6 +1,6 @@
 # Finequs Call Workspace
 
-Phase 6 stores 36 fictional leads and their call histories in PostgreSQL. Saved calls survive reloads and process restarts. Unsaved drafts stay in the current tab until reload. A server-verified PIN protects the dashboard and lead API. Callers can review optional suggestions before saving.
+Phase 7 stores 36 fictional leads and their call histories in PostgreSQL. Saved calls survive reloads and process restarts. Drafts survive refresh in the same tab using sessionStorage. Notes, outcome, follow-up and applied reviews remain local until saved. Use fictional data only. Tab storage is unencrypted and can be lost on tab closure. Discard or sign out to clear drafts. A conflicting history revision makes a recovered draft read-only. A server-verified PIN protects the dashboard and lead API. Callers can review optional suggestions before saving.
 
 ## Who to call next
 
@@ -26,9 +26,9 @@ Choose **Call back** and enter these fictional notes.
 
 > Ready to apply. Call back tomorrow at 11 AM.
 
-Select **Suggest from notes**. Edit the summary, interest and next action, then choose **Include in call**. **Use this time** fills the editable follow-up separately. Save and open the lead under All leads to compare the original notes and review in Call history. Changing notes or outcome clears the review. Check the follow-up separately.
+Select **Assist with Gemini** or press Ctrl + Enter (Cmd + Enter on Mac) in the notes. Check the evidence, edit the fields and select **Apply suggestions**. An empty follow-up uses the proposed time by default. An existing time stays selected unless you explicitly replace it. Removing the review keeps the applied time. Save and open the lead under All leads to compare the original notes and review in Call history. Changing notes or outcome clears the review. Check the follow-up separately.
 
-Set GEMINI_API_KEY in .env.local and restart the server for Gemini 3.1 Flash-Lite. Only the outcome and the notes you enter go to Gemini on request. Use fictional data only. Without a key the server labels its English rule-based preview and sends nothing externally. Live verification is pending because no local key was configured. A failed live request never switches to preview. Retry or save manually.
+Set GEMINI_API_KEY in .env.local and restart the server for Gemini 3.1 Flash-Lite. Only the outcome and the notes you enter go to Gemini on request. Use fictional data only. Without a key the server labels its English rule-based preview and sends nothing externally. A failed live request never switches to preview. Retry or save manually.
 
 Suggestions are limited to Answered and Call back. The server requires excerpts from the notes for summary, next step and interest evidence. Matching text cannot guarantee a correct interpretation. Only explicit today/tomorrow callback times with AM or PM are resolved automatically in IST. Review all fields before saving.
 
@@ -64,6 +64,10 @@ The initial migration in src/server/migrations.ts runs inside a transaction with
 - To verify storage, schedule a future callback with a note. Save, reload, then find the record under All leads. The lead stays out of the queue until the scheduled time.
 
 Tests use a separate temporary database. They exercise rollback, concurrent retries, validation and reopening a database on disk.
+
+## Deployment checks
+
+Use a dedicated fictional-data database and a verified TLS connection with sslmode=verify-full. Configure APP_PIN, SESSION_SECRET, GEMINI_API_KEY and DATABASE_URL as private server variables. Run npm run preflight with the intended environment. It checks configuration and queries database privileges without creating records. The first app connection creates the private schema and seeds demo data. Confirm HTTPS, secure cookies, sign-out, a test call across a restart and Gemini on staging before sharing access. Restrict access to reviewers. The shared Gemini allowance is 10 attempts per rolling minute. Configure provider quotas separately.
 
 ## Checks
 

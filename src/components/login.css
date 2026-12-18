@@ -1,14 +1,15 @@
 .login {
+  min-height: 100vh;
   min-height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   place-items: center;
-  padding: 20px;
+  padding: clamp(12px, 3vw, 24px);
   background: #f1f6f3;
 }
 .login section {
   width: min(430px, 100%);
   min-width: 0;
-  overflow: hidden;
   border-radius: 18px;
   background: white;
   box-shadow:
@@ -18,6 +19,7 @@
 }
 .mast {
   position: relative;
+  border-radius: 17px 17px 0 0;
   overflow: hidden;
   background: #102f2c;
   color: white;
@@ -28,13 +30,14 @@
 }
 .mast svg {
   position: absolute;
-  right: -10px;
+  right: 0;
   width: 60%;
   color: #72d6a5;
   opacity: 0.68;
 }
 .login form {
-  padding: clamp(24px, 6vw, 38px);
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(18px, 6vw, 38px);
   gap: 0;
 }
 .login h1 {
@@ -61,6 +64,8 @@
   gap: 12px;
 }
 .pin {
+  min-width: 0;
+  gap: clamp(6px, 2vw, 12px);
   border: 1px solid #b7c9c3;
   border-radius: 8px;
   padding: 3px 4px 3px 15px;
@@ -73,8 +78,9 @@
 }
 .pin input {
   min-width: 0;
-  flex: 1;
-  letter-spacing: 0.4em;
+  width: 0;
+  flex: 1 1 0;
+  letter-spacing: clamp(0.18em, 1.5vw, 0.4em);
   font-size: 20px;
   color: var(--ink);
   outline: none;
@@ -100,4 +106,45 @@
   font-size: 13px;
   color: var(--red);
   margin: 10px 0 0;
+}
+
+@media (max-height: 520px) {
+  .login {
+    padding-block: 10px;
+  }
+  .mast {
+    height: 64px;
+  }
+  .login form {
+    padding-block: 16px;
+  }
+  .login h1 {
+    font-size: 23px;
+  }
+  .login p {
+    margin: 2px 0 12px;
+  }
+  .login .enter {
+    margin-top: 14px;
+  }
+}
+@media (max-height: 360px) and (min-width: 540px) {
+  .login section {
+    width: min(680px, 100%);
+    display: grid;
+    grid-template-columns: 32% minmax(0, 1fr);
+  }
+  .mast {
+    height: auto;
+    padding: 16px;
+    justify-content: center;
+    border-radius: 17px 0 0 17px;
+  }
+  .mast svg {
+    bottom: 0;
+    width: 100%;
+  }
+  .login form {
+    padding-inline: 20px;
+  }
 }

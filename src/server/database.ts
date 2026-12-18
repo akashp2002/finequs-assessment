@@ -38,6 +38,11 @@ async function connect(): Promise<Database> {
   const url = process.env.DATABASE_URL;
   if (!url && process.env.VERCEL)
     throw new Error("Set DATABASE_URL before deployment");
+  if (url) {
+    const modes = new URL(url).searchParams.getAll("sslmode");
+    if (modes.length !== 1 || modes[0] !== "verify-full")
+      throw new Error("Hosted database requires sslmode=verify-full");
+  }
   const db = url
     ? hosted(
         new Pool({

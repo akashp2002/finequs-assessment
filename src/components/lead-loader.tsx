@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import type { Lead } from "@/lib/demo";
+import { storeDrafts } from "@/lib/drafts";
 import Login from "./login";
 import Workspace from "./workspace";
 export default function LeadLoader({
@@ -12,15 +13,17 @@ export default function LeadLoader({
 }) {
   const [until, setUntil] = useState(expires);
   useEffect(() => {
-    if (!until) return;
     const timeout = setTimeout(
       () => setUntil(0),
       Math.max(0, until - Date.now()),
     );
     const channel = new BroadcastChannel("finequs-session");
-    channel.onmessage = () => window.location.replace("/");
+    channel.onmessage = () => {
+      storeDrafts([]);
+      window.location.replace("/");
+    };
     const check = async () => {
-      if (document.hidden) return;
+      if (!until || document.hidden) return;
       try {
         const res = await fetch("/api/session", { cache: "no-store" });
         if (!res.ok) setUntil(0);

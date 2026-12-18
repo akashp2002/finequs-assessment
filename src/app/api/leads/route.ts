@@ -1,3 +1,4 @@
+import { readJson } from "@/server/requests";
 import { currentSession, validOrigin } from "@/server/session";
 import { database } from "@/server/database";
 import { CallError, listLeads, recordCall } from "@/server/calls";
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
     if (!validOrigin(request)) throw new CallError("Invalid origin.", 403);
     if (!request.headers.get("content-type")?.startsWith("application/json"))
       throw new CallError("Expected JSON.", 415);
-    const body = await request.json().catch(() => null);
+    const body = await readJson(request);
     const db = await database();
     await recordCall(db, body, istMinute(new Date()));
     return Response.json({ leads: await listLeads(db) });

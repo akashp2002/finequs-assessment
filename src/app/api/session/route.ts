@@ -1,3 +1,4 @@
+import { readJson } from "@/server/requests";
 import { cookies } from "next/headers";
 import { cookieName, lifetime, revoke, signIn } from "@/server/auth";
 import { currentSession, localHttp, validOrigin } from "@/server/session";
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
   if (!validOrigin(request)) return reply(403);
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
     return reply(415);
-  const data = await request.json().catch(() => null);
+  const data = await readJson(request, 1024);
   if (typeof data?.pin !== "string" || !/^\d{6}$/.test(data.pin))
     return reply(400);
   try {

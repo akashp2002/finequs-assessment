@@ -1012,3 +1012,16 @@ textarea {
     display: none;
   }
 }
+
+.draftStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 0 14px;
+  font-size: 13px;
+}
+.draftStatus .link {
+  font-size: 13px;
+}

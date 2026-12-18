@@ -119,6 +119,22 @@ export default function CallForm({
       <label>
         Conversation notes
         <textarea
+          onKeyDown={(e) => {
+            if (
+              e.key === "Enter" &&
+              (e.ctrlKey || e.metaKey) &&
+              !e.nativeEvent.isComposing
+            ) {
+              const trigger =
+                e.currentTarget.form?.querySelector<HTMLButtonElement>(
+                  ".assistTrigger",
+                );
+              if (trigger) {
+                e.preventDefault();
+                if (!e.repeat) trigger.click();
+              }
+            }
+          }}
           rows={3}
           maxLength={5000}
           value={draft.notes}
@@ -153,7 +169,7 @@ export default function CallForm({
               {error}
             </small>
           ) : (
-            <small>Only saved calls survive refresh</small>
+            <small>Save to update call history</small>
           )}
         </div>
         <button disabled={saving || !draft.outcome}>

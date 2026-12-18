@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { NotebookPen } from "lucide-react";
+import { Sparkles, LoaderCircle } from "lucide-react";
 import { displayTime } from "@/lib/demo";
 import type { Review, Suggestion } from "@/lib/review";
 import type { Draft } from "./call-form";
@@ -19,6 +19,8 @@ export default function Assistance({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [result, setResult] = useState<Suggestion>();
+  const [choice, setChoice] = useState<{ original: string; use: boolean }>();
+  const [initialInterest, setInitialInterest] = useState("");
   const pending = useRef<AbortController | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => () => pending.current?.abort(), []);
@@ -45,6 +47,8 @@ export default function Assistance({
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (!controller.signal.aborted) {
+        setInitialInterest(data.review.interest);
+        setChoice(undefined);
         setResult(data);
         requestAnimationFrame(() =>
           panel.current?.scrollIntoView({ block: "nearest" }),
@@ -69,15 +73,22 @@ export default function Assistance({
       <div className="assistLine">
         <button
           type="button"
+          className="assistTrigger"
+          aria-keyshortcuts="Control+Enter Meta+Enter"
           disabled={busy || !draft.notes.trim()}
           onClick={request}
         >
-          <NotebookPen size={16} />
+          {busy ? (
+            <LoaderCircle className="motion-safe:animate-spin" size={16} />
+          ) : (
+            <Sparkles size={16} />
+          )}
           {busy
             ? "Reading notes…"
             : failed
               ? "Retry suggestions"
-              : "Suggest from notes"}
+              : "Assist with Gemini"}{" "}
+          {!busy && <kbd>Ctrl + Enter</kbd>}
         </button>
         <small role="status">
           {failed
@@ -88,15 +99,35 @@ export default function Assistance({
         </small>
       </div>
     );
-  const proposed = result?.proposed;
+  const proposed =
+    result?.proposed && result.proposed > now ? result.proposed : "";
+  const conflict = Boolean(
+    draft.follow && proposed && draft.follow !== proposed,
+  );
+  const useTime = Boolean(
+    proposed &&
+    (choice?.original === draft.follow ? choice.use : !draft.follow),
+  );
+  const when = (time: string) => displayTime(time, now.slice(0, 10)) + " IST";
+  const hasFields = Boolean(
+    review.summary.trim() || review.interest || review.action.trim(),
+  );
   return (
-    <div className="assistPanel" ref={panel}>
+    <div
+      className="assistPanel"
+      ref={panel}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement)
+          e.preventDefault();
+      }}
+    >
       <div className="assistLine">
         <strong role="status">
+          <Sparkles size={16} />
           {review.source === "gemini"
             ? "Gemini"
             : "Local preview · Gemini key missing"}{" "}
-          · {draft.review ? "Included on save" : "Review suggestions"}
+          · {draft.review ? "Applied to draft" : "Review suggestions"}
         </strong>
         <button
           type="button"
@@ -105,7 +136,7 @@ export default function Assistance({
             if (draft.review) update({ ...draft, review: undefined });
           }}
         >
-          {draft.review ? "Remove" : "Dismiss"}
+          {draft.review ? "Remove review" : "Dismiss"}
         </button>
       </div>
       <div className="assistFields">
@@ -133,7 +164,11 @@ export default function Assistance({
           </select>
         </label>
       </div>
-      {result?.evidence && <small>Interest based on “{result.evidence}”</small>}
+      {result?.evidence && initialInterest === review.interest && (
+        <small>
+          Why {initialInterest}? “{result.evidence}”
+        </small>
+      )}
       <label>
         Next action
         <input
@@ -143,41 +178,56 @@ export default function Assistance({
           onChange={(e) => edit({ action: e.target.value })}
         />
       </label>
-      {proposed && proposed > now && (
-        <div className="assistLine">
-          <small>
-            Suggested callback · {displayTime(proposed, now.slice(0, 10))} IST
-          </small>
-          {draft.follow === proposed ? (
-            <strong>Time selected</strong>
-          ) : (
-            <button
-              type="button"
-              onClick={() => update({ ...draft, follow: proposed })}
-            >
-              {draft.follow ? "Replace follow-up" : "Use this time"}
-            </button>
+
+      {!draft.review && proposed && proposed !== draft.follow && (
+        <div className={conflict ? "assistConflict" : ""}>
+          {conflict && (
+            <p role="status">The suggested time differs from your follow-up.</p>
           )}
+          <label>
+            Callback on apply
+            <select
+              value={useTime ? "suggested" : "current"}
+              onChange={(e) =>
+                setChoice({
+                  original: draft.follow,
+                  use: e.target.value === "suggested",
+                })
+              }
+            >
+              <option value="current">
+                {draft.follow
+                  ? "Keep · " + when(draft.follow)
+                  : "Leave unscheduled"}
+              </option>
+              <option value="suggested">Use · {when(proposed)}</option>
+            </select>
+          </label>
         </div>
       )}
-      {!draft.review && (
-        <div className="assistLine">
+      {draft.review ? (
+        <small>
+          {draft.follow ? "Follow-up · " + when(draft.follow) + ". " : ""}Edit
+          the follow-up above. Removing the review keeps the time.
+        </small>
+      ) : (
+        <div className="assistLine assistFooter">
+          <small>Only applied suggestions are saved.</small>
           <button
             type="button"
-            disabled={
-              !(
-                review.summary.trim() ||
-                review.interest ||
-                review.action.trim()
-              )
-            }
-            onClick={() => update({ ...draft, review })}
+            className="applyReview"
+            disabled={!hasFields && !useTime}
+            onClick={() => {
+              update({
+                ...draft,
+                review: hasFields ? review : undefined,
+                follow: useTime ? proposed : draft.follow,
+              });
+              if (!hasFields) setResult(undefined);
+            }}
           >
-            Include in call
+            Apply suggestions
           </button>
-          <small>
-            Save skips these fields until included. Follow-up is separate.
-          </small>
         </div>
       )}
     </div>
