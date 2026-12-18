@@ -54,7 +54,7 @@ button:disabled {
   outline-offset: 2px;
 }
 .wrap {
-  width: min(1280px, 94%);
+  width: calc(100% - clamp(32px, 4vw, 80px));
   margin: auto;
 }
 header {
@@ -766,8 +766,16 @@ textarea {
   color: var(--green);
 }
 @media (min-width: 881px) {
+  main.wrap {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 62px);
+    min-height: 500px;
+  }
   .panels {
-    height: max(545px, calc(100dvh - 160px));
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
   }
   .rows {
     min-height: 0;
@@ -890,5 +898,91 @@ textarea {
   .timeChoices input {
     min-width: 0;
     width: 100%;
+  }
+}
+
+@media (min-width: 1360px) {
+  body {
+    --scale-up: clamp(0px, calc(0.5vw - 6.8px), 3px);
+    font-size: calc(14px + var(--scale-up));
+  }
+  .brand,
+  .loan strong {
+    font-size: calc(22px + var(--scale-up));
+  }
+  .profile h2 {
+    font-size: calc(25px + 2 * var(--scale-up));
+  }
+  h2 {
+    font-size: calc(19px + var(--scale-up));
+  }
+  .date,
+  .clock,
+  .search,
+  .filter,
+  .amount,
+  small,
+  .options button,
+  .context summary,
+  .timeline article,
+  .preview,
+  textarea,
+  .timeChoices input {
+    font-size: calc(13px + var(--scale-up));
+  }
+  .groupTitle,
+  .rank,
+  .stats b,
+  .tools .inline-flex,
+  .last strong,
+  .detail dt,
+  .timeChoices button,
+  .amount small,
+  .actions small {
+    font-size: calc(12px + var(--scale-up));
+  }
+  .tag,
+  .clock em {
+    font-size: calc(11px + var(--scale-up));
+  }
+  .detail {
+    display: flex;
+    flex-direction: column;
+  }
+  .detail > * {
+    flex-shrink: 0;
+  }
+  .detail form {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .detail form > label {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+  }
+  textarea {
+    flex: 1 0 auto;
+    height: 80px;
+    min-height: 80px;
+  }
+  .tools,
+  .rows button,
+  .groupTitle {
+    padding-inline: clamp(20px, 1.6vw, 32px);
+  }
+  .rows button {
+    padding-block: clamp(13px, 1.6vh, 19px);
+  }
+  .options button,
+  .actions button {
+    padding-block: clamp(11px, 1.4vh, 16px);
+  }
+  .last + details summary {
+    top: 12px;
+  }
+  .last strong {
+    padding-right: 185px;
   }
 }
