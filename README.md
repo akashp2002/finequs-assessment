@@ -1,6 +1,6 @@
 # Finequs Call Workspace
 
-Phase 1 provides the Next.js App Router foundation and a preview screen. The call queue, authentication, persistence and Gemini integration are still pending.
+Phase 2 provides an interactive call workspace with 36 fictional leads. The clock is fixed at 11:30 AM IST on the current Indian date. Refreshing resets all edits. Priority ordering is illustrative. Authentication, persistence and Gemini integration are pending.
 
 ## Local development
 
@@ -33,4 +33,4 @@ Run `npm run format` to apply Prettier. Use `npm start` after a production build
 
 ## AI assistance
 
-OpenAI Codex helped plan the implementation and scaffold the Next.js project, styling, tooling and documentation.
+OpenAI Codex helped plan the implementation and build the Next.js project, dashboard, synthetic data, styling, tooling and documentation.
