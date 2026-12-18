@@ -14,12 +14,16 @@ export default function CallForm({
   update,
   now,
   nextName,
+  saving,
+  error,
   save,
 }: {
   draft: Draft;
   update: (d: Draft) => void;
   now: string;
   nextName?: string;
+  saving: boolean;
+  error: string;
   save: (d: Draft) => void;
 }) {
   const later = (minutes: number) => shift(now, minutes);
@@ -106,6 +110,7 @@ export default function CallForm({
         Conversation notes
         <textarea
           rows={3}
+          maxLength={5000}
           value={draft.notes}
           onChange={(e) => update({ ...draft, notes: e.target.value })}
           placeholder="Add key details and agreed next steps…"
@@ -122,10 +127,16 @@ export default function CallForm({
               "Last call in queue"
             )}
           </span>
-          <small>Demo data resets on refresh</small>
+          {error ? (
+            <small role="alert" className="late">
+              {error}
+            </small>
+          ) : (
+            <small>Only saved calls survive refresh</small>
+          )}
         </div>
-        <button disabled={!draft.outcome}>
-          {nextName ? "Save & next" : "Save call"}
+        <button disabled={saving || !draft.outcome}>
+          {saving ? "Saving…" : nextName ? "Save & next" : "Save call"}
           {nextName && <ArrowRight size={17} />}
         </button>
       </div>

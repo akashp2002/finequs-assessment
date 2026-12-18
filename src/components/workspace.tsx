@@ -16,7 +16,7 @@ import {
   Check,
   ChevronDown,
 } from "lucide-react";
-import { blocked, displayTime, seed, outcomes, type Lead } from "@/lib/demo";
+import { blocked, displayTime, outcomes, type Lead } from "@/lib/demo";
 import { istMinute } from "@/lib/clock";
 import { rankLeads } from "@/lib/priority";
 import { Badge } from "@/components/ui/badge";
@@ -34,8 +34,17 @@ function Tag({ lead }: { lead: Lead }) {
     </Badge>
   );
 }
-export default function Workspace({ initialNow }: { initialNow: string }) {
-  const [leads, setLeads] = useState(() => seed(initialNow));
+export default function Workspace({
+  initialNow,
+  initialLeads,
+}: {
+  initialNow: string;
+  initialLeads: Lead[];
+}) {
+  const [leads, setLeads] = useState(initialLeads);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef(false);
   const [id, select] = useState(-1);
   const [query, search] = useState("");
   const [view, filter] = useState(0);
@@ -131,6 +140,7 @@ export default function Workspace({ initialNow }: { initialNow: string }) {
     });
   }
   function open(i: number) {
+    setError("");
     priorScroll.current = window.scrollY;
     select(i);
     focusLead();
@@ -139,6 +149,7 @@ export default function Workspace({ initialNow }: { initialNow: string }) {
     notify("");
   }
   function changeView(i: number) {
+    setError("");
     filter(i);
     setStatus("");
     search("");
@@ -147,23 +158,37 @@ export default function Workspace({ initialNow }: { initialNow: string }) {
     setMobile(false);
     notify("");
   }
-  function save(d: Draft) {
-    if (!lead || !eligible(lead) || !d.outcome) return;
-    const actual = istMinute(new Date());
-    if (actual !== now) {
-      setNow(actual);
-      notify("The minute changed. Check the follow-up and save again.");
+  async function save(d: Draft) {
+    if (!lead || !eligible(lead) || !d.outcome || pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...d,
+          leadId: lead.id,
+          version: lead.history.length,
+        }),
+        signal: AbortSignal.timeout(20000),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setError(result.error || "Save failed. Please retry.");
+        return;
+      }
+      setLeads(result.leads);
+    } catch {
+      setError(
+        "Couldn’t confirm the save. Your draft is here. Retry to confirm.",
+      );
       return;
+    } finally {
+      pending.current = false;
+      setSaving(false);
     }
-    const entry = { ...d, outcome: d.outcome, at: now };
-    const updated = {
-      ...lead,
-      status: d.outcome,
-      follow: d.follow,
-      history: [entry, ...lead.history],
-      interest: lead.interest === "New" ? "Unrated" : lead.interest,
-    };
-    setLeads(leads.map((l) => (l.id === lead.id ? updated : l)));
     setDrafts({ ...drafts, [lead.id]: empty });
 
     if (!next || !shown.includes(next)) changeView(0);
@@ -195,13 +220,13 @@ export default function Workspace({ initialNow }: { initialNow: string }) {
               timeZone: "UTC",
             })}
           </span>
-          <span className="clock" title="Demo data resets on refresh">
+          <span className="clock" title="Fictional demo leads">
             {displayTime(now, day).split(", ")[1]} IST <em>Demo</em>
           </span>
           <span className="user">AK</span>
         </div>
       </header>
-      <main className="wrap">
+      <main className="wrap" inert={saving} aria-busy={saving}>
         <nav className="stats" aria-label="Lead views">
           {[ListFilter, Clock3, Flame, PhoneCall, Users].map((Icon, i) => (
             <button
@@ -429,6 +454,8 @@ export default function Workspace({ initialNow }: { initialNow: string }) {
                       setDrafts({ ...drafts, [lead.id]: d });
                     }}
                     now={now}
+                    saving={saving}
+                    error={error}
                     save={save}
                   />
                 )}

@@ -1,6 +1,6 @@
 import { istMinute } from "@/lib/clock";
-import Workspace from "@/components/workspace";
+import LeadLoader from "@/components/lead-loader";
 export const dynamic = "force-dynamic";
 export default function Home() {
-  return <Workspace initialNow={istMinute(new Date())} />;
+  return <LeadLoader initialNow={istMinute(new Date())} />;
 }
