@@ -12,13 +12,25 @@ export default function CallForm({
   draft,
   update,
   now,
+  nextName,
   save,
 }: {
   draft: Draft;
   update: (d: Draft) => void;
   now: string;
+  nextName?: string;
   save: (d: Draft) => void;
 }) {
+  const later = (minutes: number) =>
+    new Date(Date.parse(now + "Z") + minutes * 60000)
+      .toISOString()
+      .slice(0, 16);
+  const presets = [
+    ["In 30 min", later(30)],
+    ["In 1 hour", later(60)],
+    ["Tomorrow, 10 AM", later(1440).slice(0, 10) + "T10:00"],
+  ];
+  const required = draft.outcome === "Call back";
   return (
     <form
       onSubmit={(e) => {
@@ -38,13 +50,19 @@ export default function CallForm({
                 key={o}
                 type="button"
                 aria-pressed={draft.outcome === o}
-                onClick={() =>
+                onClick={(event) => {
+                  const form = event.currentTarget.form;
                   update({
                     ...draft,
                     outcome: o,
                     follow: o === "Not interested" ? "" : draft.follow,
-                  })
-                }
+                  });
+                  requestAnimationFrame(() =>
+                    form
+                      ?.querySelector(".schedule, .warning")
+                      ?.scrollIntoView({ block: "nearest" }),
+                  );
+                }}
               >
                 <Icon size={16} />
                 {o}
@@ -53,6 +71,39 @@ export default function CallForm({
           })}
         </div>
       </fieldset>
+      {draft.outcome === "Not interested" ? (
+        <p className="warning" role="status">
+          Saving will remove this lead from the queue and cancel any callback.
+        </p>
+      ) : (
+        draft.outcome && (
+          <div className="schedule">
+            <label htmlFor="follow">
+              Follow-up · IST {required ? "(required)" : "(optional)"}
+            </label>
+            <div className="timeChoices">
+              <input
+                id="follow"
+                type="datetime-local"
+                required={required}
+                min={later(1)}
+                value={draft.follow}
+                onChange={(e) => update({ ...draft, follow: e.target.value })}
+              />
+              {presets.map(([label, value]) => (
+                <button
+                  type="button"
+                  key={value}
+                  aria-pressed={value === draft.follow}
+                  onClick={() => update({ ...draft, follow: value })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      )}
       <label>
         Conversation notes
         <textarea
@@ -62,23 +113,22 @@ export default function CallForm({
           placeholder="Add key details and agreed next steps…"
         />
       </label>
-      {draft.outcome && draft.outcome !== "Not interested" && (
-        <label>
-          Follow-up · IST{" "}
-          {draft.outcome === "Call back" ? "(required)" : "(optional)"}
-          <input
-            type="datetime-local"
-            required={draft.outcome === "Call back"}
-            min={now.slice(0, -2) + "31"}
-            value={draft.follow}
-            onChange={(e) => update({ ...draft, follow: e.target.value })}
-          />
-        </label>
-      )}
       <div className="actions">
-        <small>Demo data resets on refresh</small>
+        <div>
+          <span className="preview">
+            {nextName ? (
+              <>
+                Next up <strong>{nextName}</strong>
+              </>
+            ) : (
+              "Last call in queue"
+            )}
+          </span>
+          <small>Demo data resets on refresh</small>
+        </div>
         <button disabled={!draft.outcome}>
-          Save & next <ArrowRight size={17} />
+          {nextName ? "Save & next" : "Save call"}
+          {nextName && <ArrowRight size={17} />}
         </button>
       </div>
     </form>

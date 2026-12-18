@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Users,
   Clock3,
@@ -11,7 +11,7 @@ import {
   ListFilter,
   Phone,
   History,
-  NotebookPen,
+  FilePenLine,
   ArrowLeft,
   Check,
   ChevronDown,
@@ -38,7 +38,7 @@ export default function Workspace({ day }: { day: string }) {
   const [query, search] = useState("");
   const [view, filter] = useState(0);
   const [status, setStatus] = useState("");
-  const [history, showHistory] = useState(false);
+
   const [mobile, setMobile] = useState(false);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [message, notify] = useState("");
@@ -70,10 +70,56 @@ export default function Workspace({ day }: { day: string }) {
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+
   const lead = shown.find((l) => l.id === id) ?? shown[0];
+  const next =
+    shown.find((l) => l !== lead && eligible(l)) ??
+    queue.find((l) => l !== lead);
+  const selectedRow = useRef<HTMLButtonElement>(null);
+  const detail = useRef<HTMLElement>(null);
+  const priorScroll = useRef(0);
+  const draftFor = (l: Lead) => drafts[l.id] ?? empty;
+  function hasDraft(l: Lead) {
+    const d = draftFor(l);
+    return !!(d.outcome || d.notes || d.follow);
+  }
+  function group(l: Lead) {
+    if (view !== 0) return "";
+    return overdue(l)
+      ? "Overdue callbacks"
+      : l.follow
+        ? "Due now"
+        : "Ready to call";
+  }
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => notify(""), 3500);
+    return () => clearTimeout(timer);
+  }, [message]);
+  function focusLead() {
+    requestAnimationFrame(() => {
+      const row = selectedRow.current;
+      if (row && row.offsetWidth) row.scrollIntoView({ block: "nearest" });
+      if (detail.current) {
+        detail.current.scrollTop = 0;
+        if (window.matchMedia("(max-width: 880px)").matches)
+          window.scrollTo(0, 0);
+        detail.current.focus({ preventScroll: true });
+      }
+    });
+  }
+  function back() {
+    setMobile(false);
+    requestAnimationFrame(() => {
+      window.scrollTo(0, priorScroll.current);
+      selectedRow.current?.focus({ preventScroll: true });
+    });
+  }
   function open(i: number) {
+    priorScroll.current = window.scrollY;
     select(i);
-    showHistory(false);
+    focusLead();
+
     setMobile(true);
     notify("");
   }
@@ -82,7 +128,7 @@ export default function Workspace({ day }: { day: string }) {
     setStatus("");
     search("");
     select(-1);
-    showHistory(false);
+
     setMobile(false);
     notify("");
   }
@@ -98,12 +144,12 @@ export default function Workspace({ day }: { day: string }) {
     };
     setLeads(leads.map((l) => (l.id === lead.id ? updated : l)));
     setDrafts({ ...drafts, [lead.id]: empty });
-    const next =
-      shown.find((l) => l !== lead && eligible(l)) ??
-      queue.find((l) => l !== lead);
+
     if (!next || !shown.includes(next)) changeView(0);
     select(next?.id ?? -1);
     setMobile(!!next);
+    if (next) focusLead();
+    else window.scrollTo(0, 0);
     notify("Call logged for " + lead.name);
   }
   function reason(l: Lead) {
@@ -150,7 +196,7 @@ export default function Workspace({ day }: { day: string }) {
               timeZone: "UTC",
             })}
           </span>
-          <span className="clock">
+          <span className="clock" title="Demo data resets on refresh">
             11:30 AM IST <em>Demo</em>
           </span>
           <span className="user">AK</span>
@@ -178,7 +224,7 @@ export default function Workspace({ day }: { day: string }) {
           ))}
         </nav>
         {message && (
-          <p role="status" className="notice">
+          <p role="status" className="notice" key={message}>
             <Check size={16} />
             {message}
           </p>
@@ -195,13 +241,13 @@ export default function Workspace({ day }: { day: string }) {
                   <Search size={17} />
                   <input
                     type="search"
-                    placeholder="Search leads..."
+                    placeholder="Search leads"
+                    title="Search by name, source or last four digits"
                     aria-label="Search leads"
                     value={query}
                     onChange={(e) => {
                       search(e.target.value);
                       select(-1);
-                      showHistory(false);
                     }}
                   />
                 </label>
@@ -215,7 +261,6 @@ export default function Workspace({ day }: { day: string }) {
                     onChange={(e) => {
                       setStatus(e.target.value);
                       select(-1);
-                      showHistory(false);
                     }}
                   >
                     {["", "New", ...outcomes, "Opted out"].map((s) => (
@@ -229,33 +274,53 @@ export default function Workspace({ day }: { day: string }) {
             </div>
             <div className="rows" key={JSON.stringify([view, status, query])}>
               {shown.map((l, index) => (
-                <button
-                  key={l.id}
-                  aria-pressed={lead === l}
-                  onClick={() => open(l.id)}
-                >
-                  <span className="rank">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span className="grow">
-                    <span className="rowName">
-                      <strong>{l.name}</strong>
-                      <Tag lead={l} />
+                <Fragment key={l.id}>
+                  {group(l) &&
+                    (!index || group(shown[index - 1]) !== group(l)) && (
+                      <h3
+                        className={"groupTitle " + (overdue(l) ? "urgent" : "")}
+                      >
+                        {group(l)}
+                      </h3>
+                    )}
+                  <button
+                    ref={lead === l ? selectedRow : undefined}
+                    aria-pressed={lead === l}
+                    onClick={() => open(l.id)}
+                  >
+                    <span className="rank">
+                      {String(index + 1).padStart(2, "0")}
                     </span>
-                    <small className={overdue(l) ? "late" : ""}>
-                      {l.follow && <Clock3 size={13} />}
-                      {reason(l)}
-                    </small>
-                  </span>
-                  <span className="amount">
-                    {l.amount}
-                    <small>{l.source}</small>
-                  </span>
-                </button>
+                    <span className="grow">
+                      <span className="rowName">
+                        <strong>{l.name}</strong>
+                        <Tag lead={l} />
+                        {hasDraft(l) && (
+                          <span className="draft">
+                            <FilePenLine size={13} />
+                            Draft
+                          </span>
+                        )}
+                      </span>
+                      <small className={overdue(l) ? "late" : ""}>
+                        {l.follow && <Clock3 size={13} />}
+                        {reason(l)}
+                      </small>
+                    </span>
+                    <span className="amount">
+                      {l.amount}
+                      <small>{l.source}</small>
+                    </span>
+                  </button>
+                </Fragment>
               ))}
               {!shown.length && (
                 <div className="p-6">
-                  No matching leads.{" "}
+                  {query || status
+                    ? "No matches in this view."
+                    : view === 0
+                      ? "You’re caught up. No calls are due."
+                      : "No leads in this view."}{" "}
                   <button className="link" onClick={() => changeView(4)}>
                     View all leads
                   </button>
@@ -263,8 +328,13 @@ export default function Workspace({ day }: { day: string }) {
               )}
             </div>
           </section>
-          <section className="detail panel">
-            <button className="back link" onClick={() => setMobile(false)}>
+          <section
+            className="detail panel"
+            ref={detail}
+            tabIndex={-1}
+            aria-label={lead?.name ?? "Lead details"}
+          >
+            <button className="back link" onClick={back}>
               <ArrowLeft size={16} /> Back to list
             </button>
             {lead ? (
@@ -281,25 +351,29 @@ export default function Workspace({ day }: { day: string }) {
                       {lead.phone}
                     </small>
                   </div>
-                  {overdue(lead) && (
-                    <span className="deadline">
-                      <Clock3 size={15} />
-                      {reason(lead)}
-                    </span>
-                  )}
+                  <div className="loan">
+                    <small>Loan amount</small>
+                    <strong>{lead.amount}</strong>
+                  </div>
                 </div>
                 <dl>
                   {[
-                    ["Loan amount", lead.amount],
                     ["Source", lead.source],
                     ["Status", lead.status],
-                    ["Follow-up", displayTime(lead.follow, day)],
+                    [
+                      overdue(lead)
+                        ? "Callback · " + reason(lead)
+                        : "Follow-up",
+                      displayTime(lead.follow, day),
+                    ],
                   ].map(([key, v]) => (
                     <div key={key}>
                       <dt>{key}</dt>
                       <dd
                         className={
-                          key === "Follow-up" && overdue(lead) ? "late" : ""
+                          key.startsWith("Callback") && overdue(lead)
+                            ? "late"
+                            : ""
                         }
                       >
                         {v}
@@ -307,49 +381,46 @@ export default function Workspace({ day }: { day: string }) {
                     </div>
                   ))}
                 </dl>
-                {lead.history[0]?.notes && (
-                  <p className="last">
-                    <strong>
-                      Last note · {displayTime(lead.history[0].at, day)}
-                    </strong>{" "}
-                    {lead.history[0].notes}
-                  </p>
-                )}
-                <div className="tabs">
-                  <button
-                    aria-pressed={!history}
-                    onClick={() => showHistory(false)}
-                  >
-                    <NotebookPen size={16} />
-                    Log call
-                  </button>
-                  <button
-                    aria-pressed={history}
-                    onClick={() => showHistory(true)}
-                  >
-                    <History size={17} />
-                    Call history ({lead.history.length})
-                  </button>
-                </div>
-                {history ? (
-                  <div className="timeline">
-                    {lead.history.map((h, i) => (
-                      <article key={i}>
-                        <strong>{h.outcome}</strong> · {displayTime(h.at, day)}
-                        <p>{h.notes}</p>
-                        {h.follow && (
-                          <small>Callback · {displayTime(h.follow, day)}</small>
-                        )}
-                      </article>
-                    ))}
-                    {!lead.history.length && "No calls logged yet."}
+                {lead.history.length > 0 && (
+                  <div className="context" key={"history-" + lead.id}>
+                    {lead.history[0].notes && (
+                      <div className="last">
+                        <strong>
+                          Last note · {displayTime(lead.history[0].at, day)}
+                        </strong>
+                        <p>{lead.history[0].notes}</p>
+                      </div>
+                    )}
+                    <details>
+                      <summary>
+                        <History size={15} />
+                        Call history ({lead.history.length})
+                        <ChevronDown size={15} />
+                      </summary>
+                      <div className="timeline">
+                        {lead.history.map((h, i) => (
+                          <article key={i}>
+                            <strong>{h.outcome}</strong> ·{" "}
+                            {displayTime(h.at, day)}
+                            <p>{h.notes}</p>
+                            {h.follow && (
+                              <small>
+                                Callback · {displayTime(h.follow, day)}
+                              </small>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    </details>
                   </div>
-                ) : blocked(lead) ? (
+                )}
+                {blocked(lead) ? (
                   <p className="late py-6">Do not contact · {lead.status}</p>
                 ) : (
                   <CallForm
                     key={lead.id}
-                    draft={drafts[lead.id] ?? empty}
+                    draft={draftFor(lead)}
+                    nextName={next?.name}
                     update={(d) => setDrafts({ ...drafts, [lead.id]: d })}
                     now={now}
                     save={save}
@@ -357,7 +428,11 @@ export default function Workspace({ day }: { day: string }) {
                 )}
               </>
             ) : (
-              <p className="py-8">Select a lead to see their details.</p>
+              <p className="py-8">
+                {queue.length
+                  ? "Choose a different filter to find a lead."
+                  : "All caught up for now."}
+              </p>
             )}
           </section>
         </div>
