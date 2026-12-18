@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --color-background: #f6f7fb;
+  --color-foreground: #14203a;
+  --color-card: #fff;
+  --color-card-foreground: #14203a;
+  --color-primary: #493bd3;
+  --color-primary-foreground: #fff;
+  --color-muted: #eef1f7;
+  --color-muted-foreground: #52617a;
+  --color-secondary: #eeedff;
+  --color-secondary-foreground: #4032b5;
+  --color-accent: #eeedff;
+  --color-accent-foreground: #4032b5;
+  --color-destructive: #b42318;
+  --color-border: #dfe4ed;
+  --color-input: #c5cddc;
+  --color-ring: #6355e2;
+  --color-popover: #fff;
+  --color-popover-foreground: #14203a;
+}
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
