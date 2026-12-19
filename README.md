@@ -1,6 +1,26 @@
 # Finequs Call Workspace
 
-Phase 7 stores 36 fictional leads and their call histories in PostgreSQL. Saved calls survive reloads and process restarts. Drafts survive refresh in the same tab using sessionStorage. Notes, outcome, follow-up and applied reviews remain local until saved. Use fictional data only. Tab storage is unencrypted and can be lost on tab closure. Discard or sign out to clear drafts. A conflicting history revision makes a recovered draft read-only. A server-verified PIN protects the dashboard and lead API. Callers can review optional suggestions before saving.
+Finequs Call Workspace helps a loan outreach caller decide who to call next, log the outcome, and follow up at the agreed time. The demo seeds 36 fictional leads. Saved calls and reviewed suggestions are stored in PostgreSQL.
+
+## Recruiter demo
+
+Hosted access is pending deployment. The submission will include the demo URL and a six-digit **Workspace PIN** shared privately. For a local review, use the [setup instructions](#local-development) to generate your own PIN.
+
+1. Sign in and open **Today’s queue**. Overdue callbacks appear first, and each row explains why the lead is in the queue.
+2. Pick an eligible lead, choose **Call back**, and enter the fictional note below.
+3. Select **Assist with Gemini**, review the suggested fields and callback time, then select **Apply suggestions**.
+4. Refresh before saving to check that the draft returns in the same tab. Select **Save & next** and find the saved call under **All leads → Call history**. The future callback stays out of the active queue until it is due.
+
+> Ready to apply. Call back tomorrow at 11 AM.
+
+Use fictional notes only. You can also set the callback time and save manually.
+
+## Demo limitations
+
+- The demo uses one shared PIN and a single workspace. Incorrect sign-in attempts can temporarily limit everyone’s access.
+- Drafts use unencrypted browser storage for the current tab. Closing the tab may remove them. Sign-out clears drafts, and a conflicting call history makes a recovered draft read-only.
+- Gemini suggestions require review. Callback extraction handles explicit today or tomorrow times in IST, and callers can edit the time manually.
+- Queue timing uses demo retry rules. Business hours, attempt caps, and background reminders are outside this assessment.
 
 ## Who to call next
 
@@ -14,11 +34,7 @@ The workspace recalculates the queue on each save, each minute and when the tab 
 
 Each row explains its position or when the lead becomes available. Save & next prefers the highest ranked remaining lead matching the current filter, then falls back to the whole queue. All leads retains excluded records for review. Ranking uses the saved interest level. Generating suggestions alone has no effect on the queue.
 
-### Try the clock
-
-On the first database initialization, look for Aarav Sharma among overdue callbacks. Find Tara Kapoor in All leads. Her callback is scheduled two clock minutes ahead. Leave the page open and she will join the queue when due. The next minute she moves into overdue callbacks.
-
-The demo relies on the device clock after initial server rendering and does not enforce business hours, daily attempt limits or background notifications. The API checks contact eligibility and follow-up times again using the server clock.
+The API checks contact eligibility and follow-up times using the server clock. The workspace uses the device clock after initial rendering.
 
 ## Review a call
 
@@ -42,7 +58,7 @@ node -e "const c=require('node:crypto');require('node:fs').writeFileSync('.env.l
 npm run dev -- --hostname 127.0.0.1
 ```
 
-Open [the local workspace](http://127.0.0.1:3000). Read APP_PIN from .env.local privately. The setup command creates this file once and refuses to overwrite it. If it already exists, ensure APP_PIN is six digits and SESSION_SECRET is a random secret of at least 32 characters. Keep these values server-side and out of Git. Use fictional leads only.
+Open [the local workspace](http://127.0.0.1:3000). Open `.env.local` in your editor and enter the six digits after `APP_PIN=` on the sign-in screen. The setup command creates this file once and refuses to overwrite it. If it already exists, ensure APP_PIN is six digits and SESSION_SECRET is a random secret of at least 32 characters. Keep these values server-side and out of Git. Use fictional leads only.
 
 ## Access control
 
@@ -54,7 +70,7 @@ Five incorrect six-digit PIN attempts within five minutes temporarily block all 
 
 With DATABASE_URL unset, the first request initializes an embedded PostgreSQL database (PGlite) in the Git-ignored .finequs-data directory. Start only one server per directory. Stop the preview before switching to development mode or vice versa. The first load can take several seconds. Restart the server if initialization fails.
 
-To use a hosted database, set DATABASE_URL in .env.local to a PostgreSQL connection string for a dedicated demo database, then restart the server. For Supabase use a server connection with TLS and permission to create the finequs schema and its tables. Keep that schema out of the public API. The hosted path uses node-postgres and requires separate deployment testing. Changing databases does not transfer existing local records. Vercel requires DATABASE_URL.
+To use a hosted database, set DATABASE_URL in .env.local to a PostgreSQL connection string for a dedicated demo database, then restart the server. For Supabase use a server connection with TLS and permission to create the finequs schema and its tables. Keep that schema out of the public API. The hosted path uses node-postgres. The local production build was tested against Supabase, including a saved call that survived a restart. Vercel still needs its own smoke test. Changing databases does not transfer existing local records. Vercel requires DATABASE_URL.
 
 The initial migration in src/server/migrations.ts runs inside a transaction with an advisory lock. It seeds the two tables only when the leads table is empty. The records contain fictional names and masked numbers only. The application assumes a single caller and fetches the complete history on load and after saves.
 
@@ -67,7 +83,7 @@ Tests use a separate temporary database. They exercise rollback, concurrent retr
 
 ## Deployment checks
 
-Use a dedicated fictional-data database and a verified TLS connection with sslmode=verify-full. Configure APP_PIN, SESSION_SECRET, GEMINI_API_KEY and DATABASE_URL as private server variables. Run npm run preflight with the intended environment. It checks configuration and queries database privileges without creating records. The first app connection creates the private schema and seeds demo data. Confirm HTTPS, secure cookies, sign-out, a test call across a restart and Gemini on staging before sharing access. Restrict access to reviewers. The shared Gemini allowance is 10 attempts per rolling minute. Configure provider quotas separately.
+Use a dedicated fictional-data database and a verified TLS connection with sslmode=verify-full. Configure APP_PIN, SESSION_SECRET, GEMINI_API_KEY and DATABASE_URL as private server variables. If the URL uses `sslrootcert`, make the CA file available at the referenced path on the deployment host. Run `npm run preflight` with the intended environment. It checks configuration and queries database privileges without creating records. The first app connection creates the private schema and seeds demo data. Confirm HTTPS, secure cookies, sign-out, a test call across a restart and Gemini on staging before sharing access. Restrict access to reviewers. The shared Gemini allowance is 10 attempts per rolling minute. Configure provider quotas separately.
 
 ## Checks
 
