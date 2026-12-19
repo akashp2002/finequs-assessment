@@ -1,4 +1,7 @@
 const config = {
+  outputFileTracingIncludes: {
+    "/*": ["./supabase-ca.pem"],
+  },
   poweredByHeader: false,
   async headers() {
     return [
