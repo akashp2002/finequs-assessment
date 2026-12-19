@@ -27,6 +27,12 @@ export async function initialize(db: Database, now: string) {
       sql`create table if not exists finequs.pin_failures (attempted bigint not null)`,
     );
     await tx.execute(
+      sql`alter table finequs.pin_failures add column if not exists bucket text not null default 'legacy'`,
+    );
+    await tx.execute(
+      sql`create index if not exists pin_failures_bucket_attempted on finequs.pin_failures (bucket, attempted)`,
+    );
+    await tx.execute(
       sql`alter table finequs.call_logs add column if not exists review jsonb`,
     );
     await tx.execute(

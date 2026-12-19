@@ -17,6 +17,8 @@ function credentials() {
   return {
     matches: (value: string) => timingSafeEqual(mac(value), mac(pin)),
     digest: (token: string) => mac(pin + ":" + token).toString("hex"),
+    attemptKey: (source: string) =>
+      mac("pin-attempt:" + source).toString("hex"),
   };
 }
 
@@ -25,16 +27,18 @@ export async function signIn(
   pin: string,
   now = Date.now(),
   old?: string,
+  source = "local",
 ) {
-  const { matches, digest } = credentials();
+  const { matches, digest, attemptKey } = credentials();
+  const bucket = attemptKey(source);
   return db.transaction(async (tx) => {
-    // One shared PIN. Serialize attempts across tabs and server instances.
+    // Keep the limit consistent across server instances and concurrent requests.
     await tx.execute(sql`select pg_advisory_xact_lock(45707153)`);
     await tx.execute(
       sql`delete from finequs.pin_failures where attempted <= ${now - windowMs}`,
     );
     const attempts = await tx.execute(
-      sql`select attempted from finequs.pin_failures order by attempted`,
+      sql`select attempted from finequs.pin_failures where bucket = ${bucket} order by attempted`,
     );
     const retry = (first: number) => ({
       status: 429 as const,
@@ -43,12 +47,16 @@ export async function signIn(
     if (attempts.rows.length >= maxFailures)
       return retry(Number(attempts.rows[0].attempted));
     if (!matches(pin)) {
-      await tx.execute(sql`insert into finequs.pin_failures values (${now})`);
+      await tx.execute(
+        sql`insert into finequs.pin_failures (attempted, bucket) values (${now}, ${bucket})`,
+      );
       if (attempts.rows.length + 1 >= maxFailures)
         return retry(Number(attempts.rows[0].attempted));
       return { status: 401 as const };
     }
-    await tx.execute(sql`delete from finequs.pin_failures`);
+    await tx.execute(
+      sql`delete from finequs.pin_failures where bucket = ${bucket}`,
+    );
     await tx.execute(
       sql`delete from finequs.sessions where expires <= ${now} or digest = ${digest(old ?? "")}`,
     );

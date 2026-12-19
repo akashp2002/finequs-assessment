@@ -65,6 +65,14 @@ it("throttles simultaneous attempts and allows login after five minutes", async 
   expect((await signIn(db, pin, now + 300000)).status).toBe(200);
 });
 
+it("locks one sign-in source without affecting another", async () => {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await signIn(db, "555555", now, undefined, "192.0.2.1");
+  }
+  expect((await signIn(db, pin, now, undefined, "192.0.2.1")).status).toBe(429);
+  expect((await signIn(db, pin, now, undefined, "192.0.2.2")).status).toBe(200);
+  expect((await signIn(db, pin, now, undefined, "192.0.2.1")).status).toBe(429);
+});
 it("limits suggestions across callers and releases capacity after a minute", async () => {
   for (let i = 0; i < 10; i++)
     expect(await reserveSuggestion(db, now)).toBe(true);

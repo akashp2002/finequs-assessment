@@ -17,7 +17,7 @@ Use fictional notes only. You can also set the callback time and save manually.
 
 ## Demo limitations
 
-- The demo uses one shared PIN and a single workspace. Incorrect sign-in attempts can temporarily limit everyone’s access.
+- The demo uses one shared PIN and a single workspace. On Vercel, repeated incorrect PIN attempts temporarily limit the source IP. Reviewers on the same network can share that limit.
 - Drafts use unencrypted browser storage for the current tab. Closing the tab may remove them. Sign-out clears drafts, and a conflicting call history makes a recovered draft read-only.
 - Gemini suggestions require review. Callback extraction handles explicit today or tomorrow times in IST, and callers can edit the time manually.
 - Queue timing uses demo retry rules. Business hours, attempt caps, and background reminders are outside this assessment.
@@ -64,7 +64,7 @@ Open [the local workspace](http://127.0.0.1:3000). Open `.env.local` in your edi
 
 The server checks the session before rendering the workspace and on every lead read and write. POST /api/session verifies the PIN, rotates a random session token and sets an HttpOnly, SameSite=Strict cookie for eight hours. Secure is enabled outside local HTTP. Use HTTPS for hosting. The database stores only keyed token digests and expiry times. Changing either secret invalidates existing sessions after server restart. DELETE /api/session revokes the current token. Writes require a matching Origin.
 
-Five incorrect six-digit PIN attempts within five minutes temporarily block all logins until the oldest failure leaves the window. This shared limit matches the single-caller model but can inconvenience another reviewer. A successful login clears the failure history. Sessions expire after eight hours regardless of activity. Unlocking the same tab preserves drafts in memory. Explicit sign-out clears the workspace across open tabs. Share the PIN privately with reviewers. Never share SESSION_SECRET.
+Five incorrect six-digit PIN attempts from the same source in five minutes trigger a temporary lockout for that source. Vercel supplies the source IP, and the database stores a keyed digest of it. Local hosting or requests without a valid Vercel source address use a shared fallback limit. A successful login clears only that source’s failures. Sessions expire after eight hours regardless of activity. Unlocking the same tab preserves drafts in memory. Explicit sign-out clears the workspace across open tabs. Share the PIN privately with reviewers. Never share SESSION_SECRET.
 
 ## Database and API
 

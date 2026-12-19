@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { cookieName, lifetime, revoke, signIn } from "@/server/auth";
 import { currentSession, localHttp, validOrigin } from "@/server/session";
 import { database } from "@/server/database";
+import { isIP } from "node:net";
 
 const reply = (
   status: number,
@@ -29,12 +30,19 @@ export async function POST(request: Request) {
   if (typeof data?.pin !== "string" || !/^\d{6}$/.test(data.pin))
     return reply(400);
   try {
+    // Vercel supplies this header at ingress. Local hosts share a fallback limit.
+    const address =
+      process.env.VERCEL === "1"
+        ? request.headers.get("x-vercel-forwarded-for")?.trim()
+        : undefined;
+    const source = address && isIP(address) ? address : "local";
     const store = await cookies();
     const result = await signIn(
       await database(),
       data.pin,
       Date.now(),
       store.get(cookieName)?.value,
+      source,
     );
     if (result.status === 429)
       return reply(
